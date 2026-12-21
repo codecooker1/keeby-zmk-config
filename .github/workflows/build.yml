@@ -3,5 +3,45 @@ on: [push, pull_request, workflow_dispatch]
 
 jobs:
     build:
-        uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.3
-        
+        uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.3   
+    release-latest:
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: Download built firmware artifacts
+              uses: actions/download-artifact@v4
+              with:
+                  pattern: firmware*
+                  path: firmware-artifacts
+                  merge-multiple: true
+
+            - name: Collect UF2 files
+              run: |
+                  mkdir -p release-files
+                  find firmware-artifacts -name "*.uf2" -exec cp {} release-files/ \;
+                  ls -la release-files/
+
+            - name: Move 'latest' git tag to HEAD
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git tag -f latest HEAD
+                  git push -f origin refs/tags/latest
+
+            - name: Update 'latest' GitHub Release
+              uses: softprops/action-gh-release@v2
+              with:
+                  tag_name: latest
+                  name: Latest Firmware (${{ github.sha }})
+                  draft: false
+                  prerelease: false
+                  make_latest: true
+                  files: release-files/*.uf2
