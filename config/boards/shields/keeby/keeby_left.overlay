@@ -2,7 +2,7 @@
 
 &left_encoder {
     status = "okay";
-};
+}; 
 
 &kscan0 {
     col-gpios
